@@ -3,7 +3,7 @@
 **Script Wars 2026 · Task 05 (`gatecraft`)**  
 Pure Vanilla HTML5, CSS3, and ES6+ JavaScript digital logic simulator featuring a **Vellum & Graphite** minimal drafting-table UI (zero neon shades), feedback-safe double-buffered tick simulation, clean graph wiring, JSON import/export, `localStorage` auto-save, presets, Clock Pulse, Undo/Redo, and a live square-wave Timing Diagram.
 
-> **Live Demo:** Enable GitHub Pages (`Settings → Pages → Deploy from branch: main / (root)`) or import this repository into Vercel after pushing.
+> **Live Demo:** https://github.com/Arnav-sys-29/GateCraft.git
 
 ---
 
