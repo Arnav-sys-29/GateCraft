@@ -1,0 +1,2615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GateCraft — Digital Logic Schematic Workbench</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23F4F1EA' stroke='%231E2328' stroke-width='2'/%3E%3Cpath d='M6 12h5M6 20h5M22 16h4' stroke='%231E2328' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M11 9h5a7 7 0 0 1 0 14h-5V9z' fill='%23E4F3EE' stroke='%230E7C5B' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS — VELLUM & GRAPHITE (Minimal Tactile Schematic Workbench)
+       Zero neon shades · Matte hardware pigments · Crisp architectural hairlines
+       ========================================================================= */
+    :root {
+      /* Warm Architectural Vellum Surfaces */
+      --bg-vellum: #f4f1ea;
+      --bg-surface: #faf8f4;
+      --bg-card: #ffffff;
+      --bg-subtle: #ede9df;
+      --bg-hover: #f1ede4;
+
+      /* Hairline Borders & Grid */
+      --border-hairline: #dfd9cd;
+      --border-strong: #c6beb0;
+      --grid-dot: #d3ccbe;
+      --grid-major: rgba(164, 156, 140, 0.24);
+
+      /* Graphite Ink Hierarchy */
+      --ink-primary: #1c2126;
+      --ink-secondary: #4e5660;
+      --ink-muted: #727a84;
+
+      /* Matte Hardware Pigments (Non-Neon) */
+      --signal-high: #0e7c5b;
+      --signal-high-soft: #e3f3ed;
+      --signal-high-border: #8bc9b5;
+      --signal-low: #9ca4ad;
+      --signal-low-wire: #a5adb6;
+      --accent-ochre: #c85a17;
+      --accent-ochre-soft: #fbeee6;
+      --danger: #c4343b;
+      --danger-soft: #fcebec;
+
+      /* Typography */
+      --font-display: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+      --text-heading: 13px;
+      --text-body: 14px;
+      --text-sm: 13px;
+      --text-xs: 12px;
+
+      /* Elevation & Motion */
+      --shadow-card: 0 1px 2px rgba(28, 33, 38, 0.05), 0 4px 10px rgba(28, 33, 38, 0.04);
+      --shadow-drag: 0 8px 22px rgba(28, 33, 38, 0.12), 0 2px 6px rgba(28, 33, 38, 0.06);
+      --grid-size: 24px;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--bg-vellum);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: var(--text-body);
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: var(--text-sm);
+      color: inherit;
+    }
+
+    button {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 5px 10px;
+      min-height: 32px;
+      transition: background-color 150ms var(--ease-out),
+                  border-color 150ms var(--ease-out),
+                  color 150ms var(--ease-out),
+                  transform 120ms var(--ease-out);
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--accent-ochre);
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    /* =========================================================================
+       APP SHELL LAYOUT (100dvh Minimal Workbench)
+       ========================================================================= */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      height: 54px;
+      flex-shrink: 0;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      gap: 12px;
+      z-index: 30;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      border-color: var(--border-hairline);
+      background-color: var(--bg-card);
+      padding: 6px 8px;
+    }
+
+    .brand-wordmark {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--ink-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+    }
+
+    .brand-mark {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    /* Center Simulation Controls */
+    .sim-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .sim-controls::-webkit-scrollbar {
+      display: none;
+    }
+
+    .segmented-group {
+      display: inline-flex;
+      align-items: center;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .segmented-group button {
+      border: none;
+      border-radius: 4px;
+      min-height: 26px;
+      padding: 3px 11px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .segmented-group button:hover:not(:disabled) {
+      color: var(--ink-primary);
+      background-color: rgba(255, 255, 255, 0.7);
+    }
+
+    .segmented-group button.is-active {
+      background-color: var(--bg-card);
+      color: var(--signal-high);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(28, 33, 38, 0.08);
+    }
+
+    .speed-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 4px;
+      color: var(--ink-secondary);
+      font-size: var(--text-sm);
+      white-space: nowrap;
+    }
+
+    .speed-control input[type="range"] {
+      width: 84px;
+      accent-color: var(--signal-high);
+      cursor: pointer;
+    }
+
+    .mono-readout {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-primary);
+      white-space: nowrap;
+    }
+
+    .tick-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      color: var(--ink-muted);
+      font-size: var(--text-xs);
+      white-space: nowrap;
+    }
+
+    .tick-pill span {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-primary);
+    }
+
+    /* Right Toolbar Actions */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .action-divider {
+      width: 1px;
+      height: 18px;
+      background-color: var(--border-hairline);
+      margin: 0 2px;
+    }
+
+    .tool-btn {
+      border-color: var(--border-hairline);
+      background-color: var(--bg-card);
+      color: var(--ink-primary);
+      font-weight: 500;
+      padding: 5px 10px;
+      white-space: nowrap;
+    }
+
+    .tool-btn:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background-color: var(--bg-hover);
+    }
+
+    .tool-btn.danger-hover:hover:not(:disabled) {
+      border-color: var(--danger);
+      background-color: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    /* =========================================================================
+       MAIN WORKSPACE (Sidebar + Board + Timing Drawer)
+       ========================================================================= */
+    .workspace-body {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Minimal Left Component & Preset Sidebar */
+    .sidebar {
+      width: 232px;
+      flex-shrink: 0;
+      background-color: var(--bg-surface);
+      border-right: 1px solid var(--border-hairline);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      z-index: 25;
+      transition: transform 160ms var(--ease-out);
+    }
+
+    .sidebar-section {
+      padding: 14px 12px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .sidebar-section:last-child {
+      border-bottom: none;
+    }
+
+    .sidebar-heading {
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      margin-bottom: 10px;
+    }
+
+    .palette-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .palette-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .palette-item {
+      width: 100%;
+      justify-content: flex-start;
+      padding: 7px 9px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-card);
+      color: var(--ink-primary);
+      text-align: left;
+      user-select: none;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .palette-item:hover {
+      border-color: var(--border-strong);
+      background-color: var(--bg-hover);
+    }
+
+    .palette-item:active {
+      cursor: grabbing;
+      border-color: var(--accent-ochre);
+    }
+
+    .palette-grid .palette-item {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 9px 6px;
+      text-align: center;
+    }
+
+    .palette-icon {
+      width: 28px;
+      height: 18px;
+      flex-shrink: 0;
+      color: var(--ink-secondary);
+      transition: color 150ms var(--ease-out);
+    }
+
+    .palette-item:hover .palette-icon {
+      color: var(--signal-high);
+    }
+
+    .palette-label {
+      font-size: var(--text-sm);
+      font-weight: 500;
+    }
+
+    .palette-grid .palette-label {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+    }
+
+    .palette-symbol {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .preset-item {
+      width: 100%;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-card);
+      color: var(--ink-primary);
+      font-size: var(--text-sm);
+      font-weight: 500;
+    }
+
+    .preset-item:hover {
+      border-color: var(--signal-high);
+      background-color: var(--signal-high-soft);
+      color: var(--signal-high);
+    }
+
+    .preset-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .preset-item:hover .preset-tag {
+      color: var(--signal-high);
+    }
+
+    /* Drag Ghost when dragging from sidebar */
+    .palette-drag-ghost {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      width: 120px;
+      height: 72px;
+      border-radius: var(--radius-md);
+      background-color: rgba(255, 255, 255, 0.94);
+      border: 1.5px dashed var(--accent-ochre);
+      box-shadow: var(--shadow-drag);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-primary);
+      transform: translate(-50%, -50%);
+    }
+
+    /* Center Column: Board + Timing Drawer */
+    .stage-column {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Scrollable Fixed-Grid Drafting Board */
+    #board-viewport {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      background-color: var(--bg-vellum);
+      position: relative;
+      cursor: default;
+    }
+
+    #board-stage {
+      position: relative;
+      width: 1600px;
+      height: 1000px;
+      background-color: var(--bg-vellum);
+      background-image:
+        radial-gradient(circle, var(--grid-dot) 1.2px, transparent 1.2px),
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px);
+      background-size: 24px 24px, 120px 120px, 120px 120px;
+      user-select: none;
+    }
+
+    /* SVG Wire Layer */
+    #wire-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1600px;
+      height: 1000px;
+      pointer-events: none;
+      overflow: visible;
+      z-index: 1;
+    }
+
+    .wire-group {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .wire-visible {
+      fill: none;
+      stroke: var(--signal-low-wire);
+      stroke-width: 2.25;
+      stroke-linecap: round;
+      transition: stroke 150ms var(--ease-out), stroke-width 150ms var(--ease-out);
+      pointer-events: none;
+    }
+
+    .wire-group.is-high .wire-visible {
+      stroke: var(--signal-high);
+      stroke-width: 2.75;
+    }
+
+    .wire-group:hover .wire-visible {
+      stroke: var(--danger);
+      stroke-width: 3.25;
+    }
+
+    .wire-hit {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 16;
+      pointer-events: stroke;
+    }
+
+    #wire-preview {
+      fill: none;
+      stroke: var(--accent-ochre);
+      stroke-width: 2.25;
+      stroke-dasharray: 6 4;
+      stroke-linecap: round;
+      pointer-events: none;
+      display: none;
+    }
+
+    /* DOM Node Layer */
+    #node-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1600px;
+      height: 1000px;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Gate Node Card */
+    .gate-node {
+      position: absolute;
+      width: 120px;
+      height: 72px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      cursor: grab;
+      touch-action: none;
+      transition: border-color 150ms var(--ease-out),
+                  box-shadow 150ms var(--ease-out),
+                  background-color 150ms var(--ease-out);
+    }
+
+    .gate-node:hover {
+      border-color: var(--border-strong);
+    }
+
+    .gate-node.is-high {
+      border-color: var(--signal-high-border);
+    }
+
+    .gate-node.is-selected {
+      border-color: var(--accent-ochre);
+      box-shadow: 0 0 0 1.5px var(--accent-ochre), var(--shadow-card);
+    }
+
+    .gate-node.is-dragging {
+      cursor: grabbing;
+      box-shadow: var(--shadow-drag);
+      z-index: 20;
+    }
+
+    .gate-delete-btn {
+      position: absolute;
+      top: -9px;
+      right: -9px;
+      width: 22px;
+      height: 22px;
+      min-height: 22px;
+      padding: 0;
+      border-radius: 50%;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1;
+      opacity: 0;
+      box-shadow: 0 1px 3px rgba(28, 33, 38, 0.08);
+      transition: opacity 150ms var(--ease-out),
+                  background-color 150ms var(--ease-out),
+                  color 150ms var(--ease-out),
+                  border-color 150ms var(--ease-out);
+    }
+
+    .gate-node:hover .gate-delete-btn,
+    .gate-node.is-selected .gate-delete-btn,
+    .gate-delete-btn:focus-visible {
+      opacity: 1;
+    }
+
+    .gate-delete-btn:hover {
+      background-color: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .gate-body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      height: 100%;
+      padding: 6px 14px;
+      pointer-events: none;
+    }
+
+    .gate-symbol-svg {
+      width: 48px;
+      height: 28px;
+      color: var(--ink-primary);
+      transition: color 150ms var(--ease-out);
+    }
+
+    .gate-node.is-high .gate-symbol-svg {
+      color: var(--signal-high);
+    }
+
+    .gate-label {
+      pointer-events: auto;
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      color: var(--ink-muted);
+      line-height: 1.1;
+      max-width: 92px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: text;
+    }
+
+    .gate-label-input {
+      pointer-events: auto;
+      width: 82px;
+      height: 20px;
+      padding: 0 4px;
+      border-radius: 4px;
+      border: 1px solid var(--accent-ochre);
+      background-color: var(--bg-surface);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      text-align: center;
+      color: var(--ink-primary);
+    }
+
+    /* Tactile Toggle Input Switch */
+    .toggle-switch-btn {
+      pointer-events: auto;
+      width: 56px;
+      height: 28px;
+      min-height: 28px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      justify-content: space-between;
+    }
+
+    .toggle-switch-btn::before {
+      content: "";
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background-color: var(--signal-low);
+      transition: background-color 150ms var(--ease-out);
+    }
+
+    .toggle-switch-btn.is-high {
+      border-color: var(--signal-high);
+      background-color: var(--signal-high-soft);
+      color: var(--signal-high);
+      flex-direction: row-reverse;
+    }
+
+    .toggle-switch-btn.is-high::before {
+      background-color: var(--signal-high);
+    }
+
+    /* Clock Pulse Node */
+    .clock-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+
+    .gate-node.is-high .clock-indicator {
+      color: var(--signal-high);
+    }
+
+    /* Matte Physical LED Output Node */
+    .led-lamp {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid var(--border-strong);
+      background-color: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      color: var(--ink-muted);
+      transition: background-color 150ms var(--ease-out),
+                  border-color 150ms var(--ease-out),
+                  color 150ms var(--ease-out);
+    }
+
+    .gate-node.is-high .led-lamp {
+      border-color: var(--signal-high);
+      background-color: var(--signal-high);
+      color: #ffffff;
+    }
+
+    /* Input / Output Pins */
+    .pin {
+      position: absolute;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background-color: var(--bg-card);
+      border: 2px solid var(--signal-low);
+      cursor: crosshair;
+      pointer-events: auto;
+      transform: translate(-50%, -50%);
+      transition: border-color 150ms var(--ease-out),
+                  background-color 150ms var(--ease-out),
+                  transform 150ms var(--ease-out),
+                  box-shadow 150ms var(--ease-out);
+    }
+
+    .pin:hover {
+      transform: translate(-50%, -50%) scale(1.22);
+      border-color: var(--accent-ochre);
+    }
+
+    .pin.is-high {
+      background-color: var(--signal-high);
+      border-color: var(--signal-high);
+    }
+
+    .pin.is-wiring-source {
+      border-color: var(--accent-ochre);
+      background-color: var(--accent-ochre);
+      transform: translate(-50%, -50%) scale(1.25);
+    }
+
+    #board-stage.is-wiring .pin-in {
+      border-color: var(--accent-ochre);
+      box-shadow: 0 0 0 3px var(--accent-ochre-soft);
+    }
+
+    .pin-in {
+      left: 0;
+    }
+
+    .pin-out {
+      left: 100%;
+    }
+
+    /* =========================================================================
+       COLLAPSIBLE TIMING DIAGRAM DRAWER & STATUS BAR
+       ========================================================================= */
+    .timing-drawer {
+      background-color: var(--bg-surface);
+      border-top: 1px solid var(--border-hairline);
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      z-index: 20;
+    }
+
+    .timing-bar {
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 12px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .timing-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .timing-toggle-btn {
+      padding: 3px 9px;
+      min-height: 26px;
+      border-color: var(--border-hairline);
+      background-color: var(--bg-card);
+      font-weight: 500;
+      font-size: var(--text-xs);
+      white-space: nowrap;
+    }
+
+    .timing-toggle-btn:hover {
+      border-color: var(--border-strong);
+      background-color: var(--bg-hover);
+    }
+
+    .status-message {
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-message.is-error {
+      color: var(--danger);
+      font-weight: 500;
+    }
+
+    .status-message.is-ok {
+      color: var(--signal-high);
+      font-weight: 500;
+    }
+
+    .timing-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .shortcut-hint {
+      font-size: var(--text-xs);
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    .timing-canvas-wrap {
+      height: 148px;
+      width: 100%;
+      position: relative;
+      background-color: var(--bg-surface);
+      overflow: hidden;
+    }
+
+    .timing-drawer.is-collapsed .timing-bar {
+      border-bottom: none;
+    }
+
+    .timing-drawer.is-collapsed .timing-canvas-wrap {
+      display: none;
+    }
+
+    #timing-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Mobile Sidebar Backdrop */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 54px 0 0 0;
+      background-color: rgba(28, 33, 38, 0.32);
+      z-index: 24;
+    }
+
+    /* =========================================================================
+       RESPONSIVE BREAKPOINTS
+       ========================================================================= */
+    @media (max-width: 1040px) {
+      .shortcut-hint {
+        display: none;
+      }
+    }
+
+    @media (max-width: 920px) {
+      .tick-pill {
+        display: none;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .mobile-menu-btn {
+        display: inline-flex;
+      }
+      .sidebar {
+        position: fixed;
+        top: 54px;
+        bottom: 0;
+        left: 0;
+        transform: translateX(-100%);
+        box-shadow: 8px 0 24px rgba(28, 33, 38, 0.14);
+      }
+      .sidebar.is-open {
+        transform: translateX(0);
+      }
+      .sidebar-backdrop.is-open {
+        display: block;
+      }
+      .speed-control input[type="range"] {
+        width: 60px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <button id="mobile-menu-btn" class="mobile-menu-btn" type="button" aria-label="Toggle component sidebar">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <line x1="2" y1="4" x2="14" y2="4"></line>
+            <line x1="2" y1="8" x2="14" y2="8"></line>
+            <line x1="2" y1="12" x2="14" y2="12"></line>
+          </svg>
+        </button>
+        <div class="brand-wordmark">
+          <svg class="brand-mark" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+            <rect x="1" y="1" width="20" height="20" rx="5" fill="#F4F1EA" stroke="#1C2126" stroke-width="1.4"></rect>
+            <path d="M4.5 8h3M4.5 14h3M15.5 11h2" stroke="#1C2126" stroke-width="1.5" stroke-linecap="round"></path>
+            <path d="M7.5 6.5h3.5a4.5 4.5 0 0 1 0 9H7.5v-9z" fill="#E3F3ED" stroke="#0E7C5B" stroke-width="1.6" stroke-linejoin="round"></path>
+          </svg>
+          <span>GateCraft</span>
+        </div>
+      </div>
+
+      <div class="sim-controls" role="region" aria-label="Simulation controls">
+        <div class="segmented-group">
+          <button id="btn-play-pause" type="button" class="is-active" aria-pressed="true">Pause</button>
+          <button id="btn-step" type="button">Step</button>
+        </div>
+
+        <label class="speed-control" for="tick-speed-slider">
+          <span>Speed</span>
+          <input id="tick-speed-slider" type="range" min="1" max="20" step="1" value="4">
+          <span id="tick-speed-value" class="mono-readout">4 Hz</span>
+        </label>
+
+        <div class="tick-pill">Tick <span id="tick-counter">0</span></div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-undo" class="tool-btn" type="button" title="Undo (Ctrl+Z)" disabled>Undo</button>
+        <button id="btn-redo" class="tool-btn" type="button" title="Redo (Ctrl+Y)" disabled>Redo</button>
+        <span class="action-divider" aria-hidden="true"></span>
+        <button id="btn-import" class="tool-btn" type="button">Import</button>
+        <input id="file-import-input" type="file" accept=".json,application/json" hidden>
+        <button id="btn-export" class="tool-btn" type="button">Export</button>
+        <button id="btn-clear" class="tool-btn danger-hover" type="button">Clear</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace-body">
+      <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+      <!-- Left Component & Preset Sidebar -->
+      <aside id="sidebar" class="sidebar" aria-label="Components and presets">
+        <section class="sidebar-section">
+          <h2 class="sidebar-heading">Inputs &amp; Outputs</h2>
+          <div class="palette-list">
+            <button class="palette-item" type="button" data-gate-type="INPUT">
+              <svg class="palette-icon" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.6">
+                <rect x="2" y="3" width="16" height="12" rx="6"></rect>
+                <line x1="18" y1="9" x2="26" y2="9"></line>
+                <circle cx="12" cy="9" r="3" fill="currentColor"></circle>
+              </svg>
+              <span class="palette-label">Toggle Input</span>
+              <span class="palette-symbol">IN</span>
+            </button>
+            <button class="palette-item" type="button" data-gate-type="CLOCK">
+              <svg class="palette-icon" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 13h4V5h5v8h5V5h4v8h6"></path>
+              </svg>
+              <span class="palette-label">Clock Pulse</span>
+              <span class="palette-symbol">CLK</span>
+            </button>
+            <button class="palette-item" type="button" data-gate-type="LED">
+              <svg class="palette-icon" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.6">
+                <line x1="2" y1="9" x2="10" y2="9"></line>
+                <circle cx="16" cy="9" r="5.5"></circle>
+              </svg>
+              <span class="palette-label">LED Output</span>
+              <span class="palette-symbol">LED</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="sidebar-section">
+          <h2 class="sidebar-heading">Logic Gates</h2>
+          <div class="palette-grid">
+            <button class="palette-item" type="button" data-gate-type="AND">
+              <svg class="palette-icon" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M2 6h5M2 12h5M21 9h5"></path>
+                <path d="M7 3h7a6 6 0 0 1 0 12H7V3z"></path>
+              </svg>
+              <span class="palette-label">AND</span>
+            </button>
+            <button class="palette-item" type="button" data-gate-type="OR">
+              <svg class="palette-icon" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M2 6h6M2 12h6M21 9h5"></path>
+                <path d="M7 3c3 0 11 1.5 14 6-3 4.5-11 6-14 6 2.5-3.5 2.5-8.5 0-12z"></path>
+              </svg>
+              <span class="palette-label">OR</span>
+            </button>
+            <button class="palette-item" type="button" data-gate-type="NOT">
+              <svg class="palette-icon" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M2 9h5M22 9h4"></path>
+                <path d="M7 3l11 6-11 6V3z"></path>
+                <circle cx="20" cy="9" r="2"></circle>
+              </svg>
+              <span class="palette-label">NOT</span>
+            </button>
+            <button class="palette-item" type="button" data-gate-type="XOR">
+              <svg class="palette-icon" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M2 6h5M2 12h5M22 9h4"></path>
+                <path d="M5 3c2.5 3.5 2.5 8.5 0 12"></path>
+                <path d="M8 3c3 0 11 1.5 14 6-3 4.5-11 6-14 6 2.5-3.5 2.5-8.5 0-12z"></path>
+              </svg>
+              <span class="palette-label">XOR</span>
+            </button>
+            <button class="palette-item" type="button" data-gate-type="NOR">
+              <svg class="palette-icon" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M2 6h5M2 12h5M23 9h3"></path>
+                <path d="M6 3c3 0 10 1.5 13 6-3 4.5-10 6-13 6 2.5-3.5 2.5-8.5 0-12z"></path>
+                <circle cx="21" cy="9" r="2"></circle>
+              </svg>
+              <span class="palette-label">NOR</span>
+            </button>
+            <button class="palette-item" type="button" data-gate-type="NAND">
+              <svg class="palette-icon" viewBox="0 0 28 18" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M2 6h4M2 12h4M23 9h3"></path>
+                <path d="M6 3h7a6 6 0 0 1 0 12H6V3z"></path>
+                <circle cx="21" cy="9" r="2"></circle>
+              </svg>
+              <span class="palette-label">NAND</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="sidebar-section">
+          <h2 class="sidebar-heading">Presets</h2>
+          <div class="palette-list">
+            <button class="preset-item" type="button" data-preset="sr-latch">
+              <span>SR-Latch</span>
+              <span class="preset-tag">NOR</span>
+            </button>
+            <button class="preset-item" type="button" data-preset="half-adder">
+              <span>Half Adder</span>
+              <span class="preset-tag">2-bit</span>
+            </button>
+            <button class="preset-item" type="button" data-preset="ring-oscillator">
+              <span>Ring Oscillator</span>
+              <span class="preset-tag">Loop</span>
+            </button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Board & Timing Diagram Column -->
+      <main class="stage-column">
+        <div id="board-viewport" tabindex="0" aria-label="Digital logic circuit board">
+          <div id="board-stage">
+            <svg id="wire-layer" width="1600" height="1000" aria-label="Circuit wires">
+              <path id="wire-preview"></path>
+            </svg>
+            <div id="node-layer"></div>
+          </div>
+        </div>
+
+        <!-- Collapsible Bottom Timing Diagram -->
+        <section id="timing-drawer" class="timing-drawer" aria-label="Timing diagram">
+          <div class="timing-bar">
+            <div class="timing-bar-left">
+              <button id="btn-toggle-timing" class="timing-toggle-btn" type="button" aria-expanded="true">
+                Timing diagram
+              </button>
+              <span id="status-message" class="status-message" role="status" aria-live="polite">Ready</span>
+            </div>
+            <div class="timing-bar-right">
+              <span class="shortcut-hint">Click/drag gates · Wire out → in · Click wire to delete</span>
+              <span class="mono-readout" style="color: var(--ink-muted);">40 ticks</span>
+            </div>
+          </div>
+          <div class="timing-canvas-wrap">
+            <canvas id="timing-canvas"></canvas>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =======================================================================
+         CONSTANTS & COMPONENT DEFINITIONS
+         ======================================================================= */
+      const GRID_SIZE = 24;
+      const BOARD_WIDTH = 1600;
+      const BOARD_HEIGHT = 1000;
+      const NODE_WIDTH = 120;
+      const NODE_HEIGHT = 72;
+      const AUTOSAVE_KEY = "gatecraft_lite_autosave_v1";
+      const MAX_UNDO_HISTORY = 40;
+      const TIMING_WINDOW = 40;
+
+      const GATE_SPECS = {
+        INPUT: { inputs: 0, hasOutput: true, defaultLabel: "IN" },
+        CLOCK: { inputs: 0, hasOutput: true, defaultLabel: "CLK" },
+        LED:   { inputs: 1, hasOutput: false, defaultLabel: "LED" },
+        AND:   { inputs: 2, hasOutput: true, defaultLabel: "AND" },
+        OR:    { inputs: 2, hasOutput: true, defaultLabel: "OR" },
+        NOT:   { inputs: 1, hasOutput: true, defaultLabel: "NOT" },
+        XOR:   { inputs: 2, hasOutput: true, defaultLabel: "XOR" },
+        NOR:   { inputs: 2, hasOutput: true, defaultLabel: "NOR" },
+        NAND:  { inputs: 2, hasOutput: true, defaultLabel: "NAND" }
+      };
+
+      /* =======================================================================
+         APPLICATION STATE (Directed Graph Structures)
+         ======================================================================= */
+      const state = {
+        gates: new Map(),           // Map<gateId, GateObject>
+        wires: new Map(),           // Map<wireId, WireObject>
+        inputWireIndex: new Map(),  // Map<inputPinId, WireObject>
+        nextGateNum: 1,
+        nextWireNum: 1,
+        tickCount: 0,
+        isRunning: true,
+        tickSpeedHz: 4,
+        selectedGateId: null,
+        wiringSource: null,         // { gateId, pinId, dragging } | null
+        timingHistory: new Map(),   // Map<gateId, number[]>
+        undoStack: [],
+        redoStack: [],
+        simTimerId: null
+      };
+
+      /* =======================================================================
+         DOM REFERENCES
+         ======================================================================= */
+      const boardViewport = document.getElementById("board-viewport");
+      const boardStage = document.getElementById("board-stage");
+      const wireLayer = document.getElementById("wire-layer");
+      const wirePreview = document.getElementById("wire-preview");
+      const nodeLayer = document.getElementById("node-layer");
+      const timingDrawer = document.getElementById("timing-drawer");
+      const timingCanvas = document.getElementById("timing-canvas");
+      const timingCtx = timingCanvas.getContext("2d");
+
+      const btnPlayPause = document.getElementById("btn-play-pause");
+      const btnStep = document.getElementById("btn-step");
+      const speedSlider = document.getElementById("tick-speed-slider");
+      const speedValueEl = document.getElementById("tick-speed-value");
+      const tickCounterEl = document.getElementById("tick-counter");
+      const btnUndo = document.getElementById("btn-undo");
+      const btnRedo = document.getElementById("btn-redo");
+      const btnImport = document.getElementById("btn-import");
+      const fileImportInput = document.getElementById("file-import-input");
+      const btnExport = document.getElementById("btn-export");
+      const btnClear = document.getElementById("btn-clear");
+      const btnToggleTiming = document.getElementById("btn-toggle-timing");
+      const statusMessageEl = document.getElementById("status-message");
+
+      const sidebar = document.getElementById("sidebar");
+      const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+      const mobileMenuBtn = document.getElementById("mobile-menu-btn");
+
+      /* =======================================================================
+         UTILITIES: STATUS, GRID SNAPPING, ID ALLOCATION
+         ======================================================================= */
+      function setStatus(message, tone = "neutral") {
+        statusMessageEl.textContent = message;
+        statusMessageEl.className = "status-message";
+        if (tone === "error") statusMessageEl.classList.add("is-error");
+        if (tone === "ok") statusMessageEl.classList.add("is-ok");
+      }
+
+      function snapToGrid(value) {
+        return Math.round(value / GRID_SIZE) * GRID_SIZE;
+      }
+
+      function clampPosition(x, y) {
+        const clampedX = Math.max(GRID_SIZE, Math.min(BOARD_WIDTH - NODE_WIDTH - GRID_SIZE, snapToGrid(x)));
+        const clampedY = Math.max(GRID_SIZE, Math.min(BOARD_HEIGHT - NODE_HEIGHT - GRID_SIZE, snapToGrid(y)));
+        return { x: clampedX, y: clampedY };
+      }
+
+      /**
+       * Scans all existing gate and wire IDs to ensure nextGateNum and nextWireNum
+       * never collide with imported or preset IDs.
+       */
+      function syncIdCounters() {
+        let maxGate = 0;
+        for (const id of state.gates.keys()) {
+          const match = /^g(\d+)$/.exec(id);
+          if (match) {
+            const num = parseInt(match[1], 10);
+            if (num > maxGate) maxGate = num;
+          }
+        }
+        state.nextGateNum = maxGate + 1;
+
+        let maxWire = 0;
+        for (const id of state.wires.keys()) {
+          const match = /^w(\d+)$/.exec(id);
+          if (match) {
+            const num = parseInt(match[1], 10);
+            if (num > maxWire) maxWire = num;
+          }
+        }
+        state.nextWireNum = maxWire + 1;
+      }
+
+      function allocateGateId() {
+        let candidate = `g${state.nextGateNum++}`;
+        while (state.gates.has(candidate)) {
+          candidate = `g${state.nextGateNum++}`;
+        }
+        return candidate;
+      }
+
+      function allocateWireId() {
+        let candidate = `w${state.nextWireNum++}`;
+        while (state.wires.has(candidate)) {
+          candidate = `w${state.nextWireNum++}`;
+        }
+        return candidate;
+      }
+
+      /* =======================================================================
+         DOUBLE-BUFFERED FEEDBACK-SAFE TICK ENGINE
+         ======================================================================= */
+
+      /**
+       * Pure gate evaluation function for all supported logic components.
+       * CLOCK toggles deterministically every clockPeriod ticks inside stepSimulation.
+       */
+      function evaluateGate(gate, inputs) {
+        switch (gate.type) {
+          case "INPUT":
+            return gate.value ? 1 : 0;
+          case "CLOCK": {
+            const period = gate.clockPeriod || 2;
+            gate.clockCounter = (gate.clockCounter || 0) + 1;
+            if (gate.clockCounter >= period) {
+              gate.clockCounter = 0;
+              return gate.value ? 0 : 1;
+            }
+            return gate.value ? 1 : 0;
+          }
+          case "LED":
+            return inputs[0] ? 1 : 0;
+          case "NOT":
+            return inputs[0] ? 0 : 1;
+          case "AND":
+            return (inputs[0] && inputs[1]) ? 1 : 0;
+          case "OR":
+            return (inputs[0] || inputs[1]) ? 1 : 0;
+          case "XOR":
+            return (inputs[0] ^ inputs[1]) ? 1 : 0;
+          case "NOR":
+            return (inputs[0] || inputs[1]) ? 0 : 1;
+          case "NAND":
+            return (inputs[0] && inputs[1]) ? 0 : 1;
+          default:
+            return 0;
+        }
+      }
+
+      /**
+       * Propagates a gate's committed output value to all outgoing wires.
+       */
+      function propagateFromGate(gateId, outputVal, wiresMap) {
+        for (const wire of wiresMap.values()) {
+          if (wire.fromGateId === gateId) {
+            wire.value = outputVal;
+          }
+        }
+      }
+
+      /**
+       * Double-buffered tick simulation step.
+       * Phase 1 reads all gate inputs from the previous tick's wire states into nextStates.
+       * Phase 2 commits nextStates to gate.value and propagates them to outgoing wires.
+       */
+      function stepSimulation(gates, inputWireIndex, wires) {
+        const nextStates = new Map();
+
+        // Phase 1: Read from previous tick buffer
+        for (const gate of gates.values()) {
+          const inputs = gate.inputPinIds.map((pinId) => inputWireIndex.get(pinId)?.value ?? 0);
+          nextStates.set(gate.id, evaluateGate(gate, inputs));
+        }
+
+        // Phase 2: Commit new states and propagate to outgoing wires
+        for (const [gateId, outputVal] of nextStates) {
+          const gate = gates.get(gateId);
+          if (gate) {
+            gate.value = outputVal;
+            propagateFromGate(gateId, outputVal, wires);
+          }
+        }
+
+        state.tickCount += 1;
+        recordTimingSample();
+        updateVisualStates();
+        renderTimingDiagram();
+      }
+
+      function recordTimingSample() {
+        for (const gate of state.gates.values()) {
+          let series = state.timingHistory.get(gate.id);
+          if (!series) {
+            series = [];
+            state.timingHistory.set(gate.id, series);
+          }
+          series.push(gate.value ? 1 : 0);
+          if (series.length > TIMING_WINDOW) {
+            series.shift();
+          }
+        }
+      }
+
+      function startSimLoop() {
+        stopSimLoop();
+        state.isRunning = true;
+        const intervalMs = Math.max(50, Math.round(1000 / state.tickSpeedHz));
+        state.simTimerId = window.setInterval(() => {
+          stepSimulation(state.gates, state.inputWireIndex, state.wires);
+        }, intervalMs);
+        updateSimControlsUI();
+      }
+
+      function stopSimLoop() {
+        if (state.simTimerId !== null) {
+          window.clearInterval(state.simTimerId);
+          state.simTimerId = null;
+        }
+        state.isRunning = false;
+        updateSimControlsUI();
+      }
+
+      function updateSimControlsUI() {
+        btnPlayPause.textContent = state.isRunning ? "Pause" : "Play";
+        btnPlayPause.classList.toggle("is-active", state.isRunning);
+        btnPlayPause.setAttribute("aria-pressed", String(state.isRunning));
+        speedValueEl.textContent = `${state.tickSpeedHz} Hz`;
+        tickCounterEl.textContent = String(state.tickCount);
+      }
+
+      /* =======================================================================
+         SERIALIZATION, PERSISTENCE & UNDO / REDO
+         ======================================================================= */
+      function serializeCircuit() {
+        return {
+          schemaVersion: 1,
+          app: "GateCraft-Lite",
+          exportedAt: new Date().toISOString(),
+          gates: Array.from(state.gates.values()).map((g) => ({
+            id: g.id,
+            type: g.type,
+            label: g.label,
+            x: g.x,
+            y: g.y,
+            value: g.value ? 1 : 0,
+            clockPeriod: g.clockPeriod || 2
+          })),
+          wires: Array.from(state.wires.values()).map((w) => ({
+            id: w.id,
+            fromGateId: w.fromGateId,
+            fromPinId: w.fromPinId,
+            toGateId: w.toGateId,
+            toPinId: w.toPinId,
+            value: w.value ? 1 : 0
+          }))
+        };
+      }
+
+      function pushUndoSnapshot() {
+        state.undoStack.push(JSON.stringify(serializeCircuit()));
+        if (state.undoStack.length > MAX_UNDO_HISTORY) {
+          state.undoStack.shift();
+        }
+        state.redoStack.length = 0;
+        updateUndoRedoButtons();
+      }
+
+      function updateUndoRedoButtons() {
+        btnUndo.disabled = state.undoStack.length === 0;
+        btnRedo.disabled = state.redoStack.length === 0;
+      }
+
+      function persistAutoSave() {
+        try {
+          window.localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serializeCircuit()));
+        } catch (err) {
+          // Ignore storage quota or private-mode errors cleanly
+        }
+      }
+
+      /**
+       * Validates and loads a serialized circuit object into state,
+       * rebuilding gates, wires, inputWireIndex, and syncing ID counters.
+       */
+      function loadCircuitData(data, { resetTicks = true, save = true } = {}) {
+        if (!data || typeof data !== "object" || !Array.isArray(data.gates) || !Array.isArray(data.wires)) {
+          throw new Error("Invalid circuit schema");
+        }
+
+        cancelWiring();
+        state.gates.clear();
+        state.wires.clear();
+        state.inputWireIndex.clear();
+        state.timingHistory.clear();
+        state.selectedGateId = null;
+        if (resetTicks) state.tickCount = 0;
+
+        for (const rawGate of data.gates) {
+          if (!rawGate || typeof rawGate.id !== "string" || !GATE_SPECS[rawGate.type]) {
+            continue;
+          }
+          const spec = GATE_SPECS[rawGate.type];
+          const pos = clampPosition(Number(rawGate.x) || 96, Number(rawGate.y) || 96);
+          const inputPinIds = [];
+          for (let i = 0; i < spec.inputs; i++) {
+            inputPinIds.push(`${rawGate.id}:in:${i}`);
+          }
+          const gate = {
+            id: rawGate.id,
+            type: rawGate.type,
+            label: typeof rawGate.label === "string" && rawGate.label.trim() ? rawGate.label.trim().slice(0, 16) : spec.defaultLabel,
+            x: pos.x,
+            y: pos.y,
+            inputPinIds,
+            outputPinId: spec.hasOutput ? `${rawGate.id}:out:0` : null,
+            value: rawGate.value ? 1 : 0,
+            clockPeriod: Number(rawGate.clockPeriod) || 2,
+            clockCounter: 0
+          };
+          state.gates.set(gate.id, gate);
+          state.timingHistory.set(gate.id, [gate.value]);
+        }
+
+        for (const rawWire of data.wires) {
+          if (!rawWire || typeof rawWire.id !== "string") continue;
+          const fromGate = state.gates.get(rawWire.fromGateId);
+          const toGate = state.gates.get(rawWire.toGateId);
+          if (!fromGate || !toGate || !fromGate.outputPinId) continue;
+          if (!toGate.inputPinIds.includes(rawWire.toPinId)) continue;
+          if (state.inputWireIndex.has(rawWire.toPinId)) continue;
+
+          const wire = {
+            id: rawWire.id,
+            fromGateId: fromGate.id,
+            fromPinId: fromGate.outputPinId,
+            toGateId: toGate.id,
+            toPinId: rawWire.toPinId,
+            value: typeof rawWire.value === "number" ? (rawWire.value ? 1 : 0) : (fromGate.value ? 1 : 0)
+          };
+          state.wires.set(wire.id, wire);
+          state.inputWireIndex.set(wire.toPinId, wire);
+        }
+
+        syncIdCounters();
+        renderBoard();
+        if (save) persistAutoSave();
+      }
+
+      /* =======================================================================
+         GRAPH MUTATIONS: CREATE / DELETE GATES & WIRES
+         ======================================================================= */
+      function createGate(type, x, y, customLabel = null) {
+        const spec = GATE_SPECS[type];
+        if (!spec) return null;
+
+        pushUndoSnapshot();
+        const id = allocateGateId();
+        const pos = clampPosition(x, y);
+        const inputPinIds = [];
+        for (let i = 0; i < spec.inputs; i++) {
+          inputPinIds.push(`${id}:in:${i}`);
+        }
+
+        const gate = {
+          id,
+          type,
+          label: customLabel || spec.defaultLabel,
+          x: pos.x,
+          y: pos.y,
+          inputPinIds,
+          outputPinId: spec.hasOutput ? `${id}:out:0` : null,
+          value: 0,
+          clockPeriod: 2,
+          clockCounter: 0
+        };
+
+        state.gates.set(id, gate);
+        state.timingHistory.set(id, [0]);
+        state.selectedGateId = id;
+
+        mountGateElement(gate);
+        updateSelectionVisuals();
+        persistAutoSave();
+        renderTimingDiagram();
+        setStatus(`Placed ${gate.label}`, "ok");
+        return gate;
+      }
+
+      function findNonOverlappingPosition() {
+        const baseX = snapToGrid(boardViewport.scrollLeft + 120);
+        const baseY = snapToGrid(boardViewport.scrollTop + 96);
+        for (let step = 0; step < 30; step++) {
+          const candidate = clampPosition(baseX + (step % 6) * 144, baseY + Math.floor(step / 6) * 96);
+          let overlaps = false;
+          for (const g of state.gates.values()) {
+            if (Math.abs(g.x - candidate.x) < NODE_WIDTH && Math.abs(g.y - candidate.y) < NODE_HEIGHT) {
+              overlaps = true;
+              break;
+            }
+          }
+          if (!overlaps) return candidate;
+        }
+        return clampPosition(baseX, baseY);
+      }
+
+      /**
+       * Deletes a gate and cleanly removes every attached wire from state.wires,
+       * state.inputWireIndex, and the SVG wire layer so zero dangling references remain.
+       */
+      function deleteGate(gateId) {
+        if (!state.gates.has(gateId)) return;
+
+        // 1. Push undo snapshot
+        pushUndoSnapshot();
+
+        // 2. Cancel active wiring if this gate was the source
+        if (state.wiringSource && state.wiringSource.gateId === gateId) {
+          cancelWiring();
+        }
+
+        // 3. Remove all wires connected to or from this gate
+        for (const [wireId, wire] of Array.from(state.wires.entries())) {
+          if (wire.fromGateId === gateId || wire.toGateId === gateId) {
+            state.wires.delete(wireId);
+            state.inputWireIndex.delete(wire.toPinId);
+            const wireEl = wireLayer.querySelector(`[data-wire-id="${CSS.escape(wireId)}"]`);
+            if (wireEl) wireEl.remove();
+          }
+        }
+
+        // 4. Delete gate from state, DOM, selection, and timing history
+        state.gates.delete(gateId);
+        const nodeEl = nodeLayer.querySelector(`[data-gate-id="${CSS.escape(gateId)}"]`);
+        if (nodeEl) nodeEl.remove();
+
+        if (state.selectedGateId === gateId) {
+          state.selectedGateId = null;
+        }
+        state.timingHistory.delete(gateId);
+
+        persistAutoSave();
+        updateVisualStates();
+        renderTimingDiagram();
+        setStatus("Deleted component and attached wires");
+      }
+
+      function createWire(fromGateId, fromPinId, toGateId, toPinId) {
+        const fromGate = state.gates.get(fromGateId);
+        const toGate = state.gates.get(toGateId);
+        if (!fromGate || !toGate) return;
+
+        pushUndoSnapshot();
+
+        // Replace existing wire on this input pin if present (1 driver per input pin)
+        const existingWire = state.inputWireIndex.get(toPinId);
+        if (existingWire) {
+          state.wires.delete(existingWire.id);
+          state.inputWireIndex.delete(toPinId);
+          const oldEl = wireLayer.querySelector(`[data-wire-id="${CSS.escape(existingWire.id)}"]`);
+          if (oldEl) oldEl.remove();
+        }
+
+        const wireId = allocateWireId();
+        const wire = {
+          id: wireId,
+          fromGateId,
+          fromPinId,
+          toGateId,
+          toPinId,
+          value: fromGate.value ? 1 : 0
+        };
+
+        state.wires.set(wireId, wire);
+        state.inputWireIndex.set(toPinId, wire);
+        mountWireElement(wire);
+        updateVisualStates();
+        persistAutoSave();
+        setStatus("Wire connected", "ok");
+      }
+
+      function deleteWire(wireId) {
+        const wire = state.wires.get(wireId);
+        if (!wire) return;
+
+        pushUndoSnapshot();
+        state.wires.delete(wireId);
+        state.inputWireIndex.delete(wire.toPinId);
+        const wireEl = wireLayer.querySelector(`[data-wire-id="${CSS.escape(wireId)}"]`);
+        if (wireEl) wireEl.remove();
+
+        updateVisualStates();
+        persistAutoSave();
+        setStatus("Wire removed");
+      }
+
+      /* =======================================================================
+         DOM & SVG RENDERING (XSS-Safe Label Handling)
+         ======================================================================= */
+      function getGateSymbolMarkup(type) {
+        switch (type) {
+          case "AND":
+            return `<svg class="gate-symbol-svg" viewBox="0 0 48 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h8M4 19h8M36 14h8"/><path d="M12 4h12a10 10 0 0 1 0 20H12V4z"/></svg>`;
+          case "OR":
+            return `<svg class="gate-symbol-svg" viewBox="0 0 48 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h10M4 19h10M37 14h7"/><path d="M11 4c6 0 19 2.5 26 10-7 7.5-20 10-26 10 4.5-6 4.5-14 0-20z"/></svg>`;
+          case "NOT":
+            return `<svg class="gate-symbol-svg" viewBox="0 0 48 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h8M37 14h7"/><path d="M12 4l19 10-19 10V4z"/><circle cx="34" cy="14" r="3"/></svg>`;
+          case "XOR":
+            return `<svg class="gate-symbol-svg" viewBox="0 0 48 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h9M4 19h9M38 14h6"/><path d="M8 4c4.5 6 4.5 14 0 20"/><path d="M13 4c6 0 18 2.5 25 10-7 7.5-19 10-25 10 4.5-6 4.5-14 0-20z"/></svg>`;
+          case "NOR":
+            return `<svg class="gate-symbol-svg" viewBox="0 0 48 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h9M4 19h9M39 14h5"/><path d="M10 4c5.5 0 17 2.5 23 10-6 7.5-17.5 10-23 10 4.5-6 4.5-14 0-20z"/><circle cx="36" cy="14" r="3"/></svg>`;
+          case "NAND":
+            return `<svg class="gate-symbol-svg" viewBox="0 0 48 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h7M4 19h7M39 14h5"/><path d="M11 4h12a10 10 0 0 1 0 20H11V4z"/><circle cx="36" cy="14" r="3"/></svg>`;
+          default:
+            return "";
+        }
+      }
+
+      function attachInlineRename(lbl, gate) {
+        lbl.title = "Double-click to rename";
+        lbl.addEventListener("pointerdown", (e) => {
+          if (e.detail >= 2) e.stopPropagation();
+        });
+        lbl.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          const input = document.createElement("input");
+          input.type = "text";
+          input.className = "gate-label-input";
+          input.maxLength = 16;
+          input.value = gate.label;
+          input.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+
+          let finished = false;
+          const commit = (saveChanges) => {
+            if (finished) return;
+            finished = true;
+            if (saveChanges) {
+              const trimmed = input.value.trim();
+              if (trimmed && trimmed !== gate.label) {
+                pushUndoSnapshot();
+                gate.label = trimmed;
+                persistAutoSave();
+                renderTimingDiagram();
+              }
+            }
+            lbl.textContent = gate.label;
+            input.replaceWith(lbl);
+          };
+
+          input.addEventListener("blur", () => commit(true));
+          input.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              commit(true);
+            } else if (ev.key === "Escape") {
+              ev.preventDefault();
+              commit(false);
+            }
+          });
+
+          lbl.replaceWith(input);
+          input.focus();
+          input.select();
+        });
+      }
+
+      function mountGateElement(gate) {
+        const el = document.createElement("div");
+        el.className = "gate-node";
+        el.dataset.gateId = gate.id;
+        el.style.left = `${gate.x}px`;
+        el.style.top = `${gate.y}px`;
+
+        // Delete button
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "gate-delete-btn";
+        delBtn.title = "Delete component";
+        delBtn.setAttribute("aria-label", `Delete ${gate.label}`);
+        delBtn.textContent = "×";
+        delBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          deleteGate(gate.id);
+        });
+        el.appendChild(delBtn);
+
+        // Gate inner body
+        const body = document.createElement("div");
+        body.className = "gate-body";
+
+        const lbl = document.createElement("span");
+        lbl.className = "gate-label";
+        lbl.textContent = gate.label;
+        attachInlineRename(lbl, gate);
+
+        if (gate.type === "INPUT") {
+          const toggleBtn = document.createElement("button");
+          toggleBtn.type = "button";
+          toggleBtn.className = "toggle-switch-btn";
+          toggleBtn.textContent = gate.value ? "1" : "0";
+          toggleBtn.setAttribute("aria-label", `Toggle ${gate.label}`);
+          toggleBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+          toggleBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            gate.value = gate.value ? 0 : 1;
+            propagateFromGate(gate.id, gate.value, state.wires);
+            updateVisualStates();
+            persistAutoSave();
+          });
+          body.appendChild(toggleBtn);
+          body.appendChild(lbl);
+        } else if (gate.type === "CLOCK") {
+          const ind = document.createElement("div");
+          ind.className = "clock-indicator";
+          ind.innerHTML = `<svg width="24" height="16" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12h4V4h6v8h6V4h6"/></svg>`;
+          const valSpan = document.createElement("span");
+          valSpan.className = "clock-val";
+          valSpan.textContent = gate.value ? "1" : "0";
+          ind.appendChild(valSpan);
+          body.appendChild(ind);
+          body.appendChild(lbl);
+        } else if (gate.type === "LED") {
+          const lamp = document.createElement("div");
+          lamp.className = "led-lamp";
+          lamp.textContent = gate.value ? "1" : "0";
+          body.appendChild(lamp);
+          body.appendChild(lbl);
+        } else {
+          const tpl = document.createElement("template");
+          tpl.innerHTML = getGateSymbolMarkup(gate.type);
+          body.appendChild(tpl.content);
+          body.appendChild(lbl);
+        }
+        el.appendChild(body);
+
+        // Input Pins
+        const inCount = gate.inputPinIds.length;
+        gate.inputPinIds.forEach((pinId, idx) => {
+          const pin = document.createElement("div");
+          pin.className = "pin pin-in";
+          pin.dataset.pinId = pinId;
+          pin.dataset.pinRole = "in";
+          pin.dataset.gateId = gate.id;
+          pin.style.top = inCount === 1 ? "50%" : (idx === 0 ? "30%" : "70%");
+          pin.title = `Input ${idx + 1}`;
+          pin.addEventListener("pointerdown", (e) => e.stopPropagation());
+          pin.addEventListener("click", (e) => {
+            e.stopPropagation();
+            handleInputPinClick(gate.id, pinId);
+          });
+          el.appendChild(pin);
+        });
+
+        // Output Pin (supports both click-to-wire and drag-to-wire)
+        if (gate.outputPinId) {
+          const pin = document.createElement("div");
+          pin.className = "pin pin-out";
+          pin.dataset.pinId = gate.outputPinId;
+          pin.dataset.pinRole = "out";
+          pin.dataset.gateId = gate.id;
+          pin.style.top = "50%";
+          pin.title = "Output pin (click or drag to an input pin)";
+          pin.addEventListener("pointerdown", (e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            startPinDragOrClick(gate.id, gate.outputPinId, e);
+          });
+          pin.addEventListener("click", (e) => e.stopPropagation());
+          el.appendChild(pin);
+        }
+
+        // Pointer dragging on gate node
+        attachNodeDragHandlers(el, gate);
+        nodeLayer.appendChild(el);
+      }
+
+      function computeBezierPath(x1, y1, x2, y2) {
+        if (x2 < x1 - 4) {
+          // Route backward feedback loops cleanly under gates instead of straight behind them
+          const dy = Math.abs(y2 - y1);
+          const loopDrop = dy < 40 ? 78 : Math.min(48, dy * 0.25);
+          const belowY = Math.max(y1, y2) + loopDrop;
+          const outPad = 36;
+          return `M ${x1} ${y1} C ${x1 + outPad} ${y1}, ${x1 + outPad} ${belowY}, ${x1 - 12} ${belowY} L ${x2 + 12} ${belowY} C ${x2 - outPad} ${belowY}, ${x2 - outPad} ${y2}, ${x2} ${y2}`;
+        }
+        const dx = Math.abs(x2 - x1);
+        const offset = Math.max(48, Math.min(180, dx * 0.5));
+        return `M ${x1} ${y1} C ${x1 + offset} ${y1}, ${x2 - offset} ${y2}, ${x2} ${y2}`;
+      }
+
+      function getPinCoordinates(pinId) {
+        const pinEl = nodeLayer.querySelector(`[data-pin-id="${CSS.escape(pinId)}"]`);
+        if (!pinEl) return null;
+        const pinRect = pinEl.getBoundingClientRect();
+        const stageRect = boardStage.getBoundingClientRect();
+        return {
+          x: pinRect.left - stageRect.left + pinRect.width / 2,
+          y: pinRect.top - stageRect.top + pinRect.height / 2
+        };
+      }
+
+      function mountWireElement(wire) {
+        const svgNS = "http://www.w3.org/2000/svg";
+        const g = document.createElementNS(svgNS, "g");
+        g.setAttribute("class", wire.value ? "wire-group is-high" : "wire-group");
+        g.dataset.wireId = wire.id;
+
+        const hitPath = document.createElementNS(svgNS, "path");
+        hitPath.setAttribute("class", "wire-hit");
+
+        const visPath = document.createElementNS(svgNS, "path");
+        visPath.setAttribute("class", "wire-visible");
+
+        g.appendChild(hitPath);
+        g.appendChild(visPath);
+
+        g.addEventListener("click", (e) => {
+          e.stopPropagation();
+          deleteWire(wire.id);
+        });
+
+        wireLayer.insertBefore(g, wirePreview);
+        updateWireGeometry(wire);
+      }
+
+      function updateWireGeometry(wire) {
+        const p1 = getPinCoordinates(wire.fromPinId);
+        const p2 = getPinCoordinates(wire.toPinId);
+        if (!p1 || !p2) return;
+        const d = computeBezierPath(p1.x, p1.y, p2.x, p2.y);
+        const g = wireLayer.querySelector(`[data-wire-id="${CSS.escape(wire.id)}"]`);
+        if (!g) return;
+        const paths = g.querySelectorAll("path");
+        paths.forEach((p) => p.setAttribute("d", d));
+      }
+
+      function updateAllWireGeometries() {
+        for (const wire of state.wires.values()) {
+          updateWireGeometry(wire);
+        }
+      }
+
+      function renderBoard() {
+        nodeLayer.textContent = "";
+        const existingWires = wireLayer.querySelectorAll(".wire-group");
+        existingWires.forEach((el) => el.remove());
+
+        for (const gate of state.gates.values()) {
+          mountGateElement(gate);
+        }
+        for (const wire of state.wires.values()) {
+          mountWireElement(wire);
+        }
+        updateVisualStates();
+        updateSelectionVisuals();
+        renderTimingDiagram();
+      }
+
+      function updateSelectionVisuals() {
+        const nodes = nodeLayer.querySelectorAll(".gate-node");
+        nodes.forEach((el) => {
+          el.classList.toggle("is-selected", el.dataset.gateId === state.selectedGateId);
+        });
+      }
+
+      function updateVisualStates() {
+        tickCounterEl.textContent = String(state.tickCount);
+
+        for (const gate of state.gates.values()) {
+          const el = nodeLayer.querySelector(`[data-gate-id="${CSS.escape(gate.id)}"]`);
+          if (!el) continue;
+          const isHigh = Boolean(gate.value);
+          el.classList.toggle("is-high", isHigh);
+
+          if (gate.type === "INPUT") {
+            const btn = el.querySelector(".toggle-switch-btn");
+            if (btn) {
+              btn.textContent = isHigh ? "1" : "0";
+              btn.classList.toggle("is-high", isHigh);
+            }
+          } else if (gate.type === "CLOCK") {
+            const valEl = el.querySelector(".clock-val");
+            if (valEl) valEl.textContent = isHigh ? "1" : "0";
+          } else if (gate.type === "LED") {
+            const lamp = el.querySelector(".led-lamp");
+            if (lamp) lamp.textContent = isHigh ? "1" : "0";
+          }
+
+          if (gate.outputPinId) {
+            const outPin = el.querySelector(`[data-pin-id="${CSS.escape(gate.outputPinId)}"]`);
+            if (outPin) outPin.classList.toggle("is-high", isHigh);
+          }
+
+          for (const inPinId of gate.inputPinIds) {
+            const inPin = el.querySelector(`[data-pin-id="${CSS.escape(inPinId)}"]`);
+            const drivingWire = state.inputWireIndex.get(inPinId);
+            if (inPin) inPin.classList.toggle("is-high", Boolean(drivingWire && drivingWire.value));
+          }
+        }
+
+        for (const wire of state.wires.values()) {
+          const g = wireLayer.querySelector(`[data-wire-id="${CSS.escape(wire.id)}"]`);
+          if (g) g.classList.toggle("is-high", Boolean(wire.value));
+        }
+      }
+
+      /* =======================================================================
+         POINTER EVENTS: NODE DRAG, PALETTE DRAG & DUAL CLICK/DRAG WIRING
+         ======================================================================= */
+      function attachNodeDragHandlers(el, gate) {
+        let isDragging = false;
+        let hasMoved = false;
+        let startClientX = 0;
+        let startClientY = 0;
+        let origX = 0;
+        let origY = 0;
+
+        el.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          state.selectedGateId = gate.id;
+          updateSelectionVisuals();
+          renderTimingDiagram();
+
+          isDragging = true;
+          hasMoved = false;
+          startClientX = e.clientX;
+          startClientY = e.clientY;
+          origX = gate.x;
+          origY = gate.y;
+          el.classList.add("is-dragging");
+          el.setPointerCapture(e.pointerId);
+        });
+
+        el.addEventListener("pointermove", (e) => {
+          if (!isDragging) return;
+          const dx = e.clientX - startClientX;
+          const dy = e.clientY - startClientY;
+          if (!hasMoved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+            hasMoved = true;
+            pushUndoSnapshot();
+          }
+          if (!hasMoved) return;
+
+          const pos = clampPosition(origX + dx, origY + dy);
+          if (pos.x !== gate.x || pos.y !== gate.y) {
+            gate.x = pos.x;
+            gate.y = pos.y;
+            el.style.left = `${gate.x}px`;
+            el.style.top = `${gate.y}px`;
+            for (const wire of state.wires.values()) {
+              if (wire.fromGateId === gate.id || wire.toGateId === gate.id) {
+                updateWireGeometry(wire);
+              }
+            }
+          }
+        });
+
+        const endDrag = (e) => {
+          if (!isDragging) return;
+          isDragging = false;
+          el.classList.remove("is-dragging");
+          if (el.hasPointerCapture(e.pointerId)) {
+            el.releasePointerCapture(e.pointerId);
+          }
+          if (hasMoved) {
+            persistAutoSave();
+          }
+        };
+
+        el.addEventListener("pointerup", endDrag);
+        el.addEventListener("pointercancel", endDrag);
+      }
+
+      function updateWirePreviewToClient(clientX, clientY) {
+        if (!state.wiringSource) return;
+        const p1 = getPinCoordinates(state.wiringSource.pinId);
+        if (!p1) return;
+        const stageRect = boardStage.getBoundingClientRect();
+        const x2 = clientX - stageRect.left;
+        const y2 = clientY - stageRect.top;
+        wirePreview.setAttribute("d", computeBezierPath(p1.x, p1.y, x2, y2));
+        wirePreview.style.display = "block";
+      }
+
+      /**
+       * Supports both click-to-wire (click output pin -> click input pin)
+       * and drag-to-wire (press output pin -> drag & release over input pin).
+       */
+      function startPinDragOrClick(gateId, pinId, downEvent) {
+        if (state.wiringSource && state.wiringSource.pinId === pinId && !state.wiringSource.dragging) {
+          cancelWiring();
+          setStatus("Wiring cancelled");
+          return;
+        }
+
+        cancelWiring();
+        state.wiringSource = { gateId, pinId, dragging: false };
+        boardStage.classList.add("is-wiring");
+        const pinEl = nodeLayer.querySelector(`[data-pin-id="${CSS.escape(pinId)}"]`);
+        if (pinEl) pinEl.classList.add("is-wiring-source");
+        setStatus("Select or drop onto a highlighted input pin (Esc to cancel)");
+
+        const startX = downEvent.clientX;
+        const startY = downEvent.clientY;
+
+        const onMove = (e) => {
+          if (!state.wiringSource) return;
+          if (!state.wiringSource.dragging && Math.hypot(e.clientX - startX, e.clientY - startY) > 6) {
+            state.wiringSource.dragging = true;
+          }
+          updateWirePreviewToClient(e.clientX, e.clientY);
+        };
+
+        const onUp = (e) => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+
+          if (!state.wiringSource) return;
+          if (state.wiringSource.dragging) {
+            const targetEl = document.elementFromPoint(e.clientX, e.clientY);
+            const targetPin = targetEl ? targetEl.closest('.pin-in') : null;
+            if (targetPin && targetPin.dataset.gateId && targetPin.dataset.pinId) {
+              const { gateId: fromGateId, pinId: fromPinId } = state.wiringSource;
+              cancelWiring();
+              createWire(fromGateId, fromPinId, targetPin.dataset.gateId, targetPin.dataset.pinId);
+            } else {
+              cancelWiring();
+              setStatus("Drop onto an input pin to connect");
+            }
+          }
+        };
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+      }
+
+      function handleInputPinClick(gateId, pinId) {
+        if (!state.wiringSource) return;
+        const { gateId: fromGateId, pinId: fromPinId } = state.wiringSource;
+        cancelWiring();
+        createWire(fromGateId, fromPinId, gateId, pinId);
+      }
+
+      function cancelWiring() {
+        boardStage.classList.remove("is-wiring");
+        if (state.wiringSource) {
+          const pinEl = nodeLayer.querySelector(`[data-pin-id="${CSS.escape(state.wiringSource.pinId)}"]`);
+          if (pinEl) pinEl.classList.remove("is-wiring-source");
+          state.wiringSource = null;
+        }
+        wirePreview.style.display = "none";
+      }
+
+      boardStage.addEventListener("pointermove", (e) => {
+        if (!state.wiringSource || state.wiringSource.dragging) return;
+        updateWirePreviewToClient(e.clientX, e.clientY);
+      });
+
+      boardStage.addEventListener("click", () => {
+        if (state.wiringSource) {
+          cancelWiring();
+          setStatus("Wiring cancelled");
+        } else if (state.selectedGateId) {
+          state.selectedGateId = null;
+          updateSelectionVisuals();
+          renderTimingDiagram();
+        }
+      });
+
+      /* =======================================================================
+         LIVE HTML5 CANVAS SQUARE-WAVE TIMING DIAGRAM (Matte Vellum Palette)
+         ======================================================================= */
+      function resizeTimingCanvas() {
+        const wrap = timingCanvas.parentElement;
+        if (!wrap) return;
+        const rect = wrap.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+        timingCanvas.width = Math.floor(rect.width * dpr);
+        timingCanvas.height = Math.floor(rect.height * dpr);
+        timingCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        renderTimingDiagram();
+      }
+
+      function getTrackedGates() {
+        const tracked = [];
+        for (const gate of state.gates.values()) {
+          if (gate.type === "INPUT" || gate.type === "CLOCK" || gate.type === "LED" || gate.id === state.selectedGateId) {
+            tracked.push(gate);
+          }
+        }
+        return tracked.slice(0, 6);
+      }
+
+      function renderTimingDiagram() {
+        if (timingDrawer.classList.contains("is-collapsed")) return;
+        const rect = timingCanvas.getBoundingClientRect();
+        const width = rect.width;
+        const height = rect.height;
+        if (width === 0 || height === 0) return;
+
+        timingCtx.clearRect(0, 0, width, height);
+        timingCtx.fillStyle = "#faf8f4";
+        timingCtx.fillRect(0, 0, width, height);
+
+        const tracked = getTrackedGates();
+        const labelColWidth = 96;
+        const plotWidth = Math.max(40, width - labelColWidth - 16);
+        const stepX = plotWidth / TIMING_WINDOW;
+
+        // Vertical tick gridlines
+        timingCtx.strokeStyle = "#ebe6dc";
+        timingCtx.lineWidth = 1;
+        for (let i = 0; i <= TIMING_WINDOW; i += 4) {
+          const x = Math.round(labelColWidth + i * stepX) + 0.5;
+          timingCtx.beginPath();
+          timingCtx.moveTo(x, 0);
+          timingCtx.lineTo(x, height);
+          timingCtx.stroke();
+        }
+
+        if (tracked.length === 0) {
+          timingCtx.fillStyle = "#727a84";
+          timingCtx.font = '13px "IBM Plex Sans", sans-serif';
+          timingCtx.fillText("Place inputs, clocks, or LEDs to observe live square-wave signals.", 16, height / 2 + 4);
+          return;
+        }
+
+        const rowHeight = Math.min(30, Math.floor((height - 10) / tracked.length));
+        const topOffset = Math.max(5, Math.floor((height - rowHeight * tracked.length) / 2));
+
+        tracked.forEach((gate, rowIdx) => {
+          const yTop = topOffset + rowIdx * rowHeight;
+          const yLow = yTop + rowHeight - 7;
+          const yHigh = yTop + 7;
+
+          // Subtle row divider
+          timingCtx.strokeStyle = "#efeae0";
+          timingCtx.beginPath();
+          timingCtx.moveTo(0, yTop + rowHeight);
+          timingCtx.lineTo(width, yTop + rowHeight);
+          timingCtx.stroke();
+
+          // Signal label
+          timingCtx.fillStyle = gate.value ? "#0e7c5b" : "#4e5660";
+          timingCtx.font = '500 12px "IBM Plex Mono", monospace';
+          timingCtx.fillText(gate.label.slice(0, 9), 14, yTop + rowHeight / 2 + 4);
+
+          // Square-wave trace
+          const samples = state.timingHistory.get(gate.id) || [gate.value ? 1 : 0];
+          if (samples.length === 0) return;
+
+          timingCtx.beginPath();
+          timingCtx.lineWidth = 2;
+          timingCtx.strokeStyle = gate.value ? "#0e7c5b" : "#8c959f";
+
+          const startIdx = TIMING_WINDOW - samples.length;
+          for (let i = 0; i < samples.length; i++) {
+            const x = labelColWidth + (startIdx + i) * stepX;
+            const y = samples[i] ? yHigh : yLow;
+            if (i === 0) {
+              timingCtx.moveTo(x, y);
+            } else {
+              const prevY = samples[i - 1] ? yHigh : yLow;
+              if (prevY !== y) {
+                timingCtx.lineTo(x, prevY);
+              }
+              timingCtx.lineTo(x, y);
+            }
+            if (i === samples.length - 1) {
+              timingCtx.lineTo(x + stepX, y);
+            }
+          }
+          timingCtx.stroke();
+        });
+      }
+
+      /* =======================================================================
+         PRESET CIRCUITS
+         ======================================================================= */
+      const PRESETS = {
+        "sr-latch": {
+          name: "SR-Latch (NOR)",
+          data: {
+            schemaVersion: 1,
+            app: "GateCraft-Lite",
+            gates: [
+              { id: "g1", type: "INPUT", label: "R", x: 96, y: 120, value: 0 },
+              { id: "g2", type: "INPUT", label: "S", x: 96, y: 288, value: 1 },
+              { id: "g3", type: "NOR", label: "NOR 1", x: 336, y: 120, value: 1 },
+              { id: "g4", type: "NOR", label: "NOR 2", x: 336, y: 288, value: 0 },
+              { id: "g5", type: "LED", label: "Q", x: 576, y: 120, value: 1 },
+              { id: "g6", type: "LED", label: "Q'", x: 576, y: 288, value: 0 }
+            ],
+            wires: [
+              { id: "w1", fromGateId: "g1", fromPinId: "g1:out:0", toGateId: "g3", toPinId: "g3:in:0", value: 0 },
+              { id: "w2", fromGateId: "g2", fromPinId: "g2:out:0", toGateId: "g4", toPinId: "g4:in:1", value: 1 },
+              { id: "w3", fromGateId: "g3", fromPinId: "g3:out:0", toGateId: "g4", toPinId: "g4:in:0", value: 1 },
+              { id: "w4", fromGateId: "g4", fromPinId: "g4:out:0", toGateId: "g3", toPinId: "g3:in:1", value: 0 },
+              { id: "w5", fromGateId: "g3", fromPinId: "g3:out:0", toGateId: "g5", toPinId: "g5:in:0", value: 1 },
+              { id: "w6", fromGateId: "g4", fromPinId: "g4:out:0", toGateId: "g6", toPinId: "g6:in:0", value: 0 }
+            ]
+          }
+        },
+        "half-adder": {
+          name: "Half Adder",
+          data: {
+            schemaVersion: 1,
+            app: "GateCraft-Lite",
+            gates: [
+              { id: "g1", type: "INPUT", label: "A", x: 96, y: 120, value: 1 },
+              { id: "g2", type: "INPUT", label: "B", x: 96, y: 264, value: 1 },
+              { id: "g3", type: "XOR", label: "XOR", x: 336, y: 120, value: 0 },
+              { id: "g4", type: "AND", label: "AND", x: 336, y: 264, value: 1 },
+              { id: "g5", type: "LED", label: "SUM", x: 576, y: 120, value: 0 },
+              { id: "g6", type: "LED", label: "CARRY", x: 576, y: 264, value: 1 }
+            ],
+            wires: [
+              { id: "w1", fromGateId: "g1", fromPinId: "g1:out:0", toGateId: "g3", toPinId: "g3:in:0", value: 1 },
+              { id: "w2", fromGateId: "g2", fromPinId: "g2:out:0", toGateId: "g3", toPinId: "g3:in:1", value: 1 },
+              { id: "w3", fromGateId: "g1", fromPinId: "g1:out:0", toGateId: "g4", toPinId: "g4:in:0", value: 1 },
+              { id: "w4", fromGateId: "g2", fromPinId: "g2:out:0", toGateId: "g4", toPinId: "g4:in:1", value: 1 },
+              { id: "w5", fromGateId: "g3", fromPinId: "g3:out:0", toGateId: "g5", toPinId: "g5:in:0", value: 0 },
+              { id: "w6", fromGateId: "g4", fromPinId: "g4:out:0", toGateId: "g6", toPinId: "g6:in:0", value: 1 }
+            ]
+          }
+        },
+        "ring-oscillator": {
+          name: "Ring Oscillator",
+          data: {
+            schemaVersion: 1,
+            app: "GateCraft-Lite",
+            gates: [
+              { id: "g1", type: "NOT", label: "NOT 1", x: 144, y: 120, value: 1 },
+              { id: "g2", type: "NOT", label: "NOT 2", x: 336, y: 120, value: 0 },
+              { id: "g3", type: "NOT", label: "NOT 3", x: 528, y: 120, value: 1 },
+              { id: "g4", type: "LED", label: "RING", x: 720, y: 120, value: 1 },
+              { id: "g5", type: "CLOCK", label: "CLK", x: 144, y: 288, value: 0, clockPeriod: 2 },
+              { id: "g6", type: "LED", label: "PULSE", x: 360, y: 288, value: 0 }
+            ],
+            wires: [
+              { id: "w1", fromGateId: "g1", fromPinId: "g1:out:0", toGateId: "g2", toPinId: "g2:in:0", value: 1 },
+              { id: "w2", fromGateId: "g2", fromPinId: "g2:out:0", toGateId: "g3", toPinId: "g3:in:0", value: 0 },
+              { id: "w3", fromGateId: "g3", fromPinId: "g3:out:0", toGateId: "g1", toPinId: "g1:in:0", value: 1 },
+              { id: "w4", fromGateId: "g3", fromPinId: "g3:out:0", toGateId: "g4", toPinId: "g4:in:0", value: 1 },
+              { id: "w5", fromGateId: "g5", fromPinId: "g5:out:0", toGateId: "g6", toPinId: "g6:in:0", value: 0 }
+            ]
+          }
+        }
+      };
+
+      /* =======================================================================
+         UI EVENT LISTENERS
+         ======================================================================= */
+      // Simulation controls
+      btnPlayPause.addEventListener("click", () => {
+        if (state.isRunning) {
+          stopSimLoop();
+          setStatus("Simulation paused");
+        } else {
+          startSimLoop();
+          setStatus("Simulation running");
+        }
+      });
+
+      btnStep.addEventListener("click", () => {
+        stepSimulation(state.gates, state.inputWireIndex, state.wires);
+        setStatus(`Stepped to tick ${state.tickCount}`);
+      });
+
+      speedSlider.addEventListener("input", () => {
+        state.tickSpeedHz = parseInt(speedSlider.value, 10) || 4;
+        speedValueEl.textContent = `${state.tickSpeedHz} Hz`;
+        if (state.isRunning) {
+          startSimLoop();
+        }
+      });
+
+      // Undo / Redo
+      function performUndo() {
+        if (state.undoStack.length === 0) return;
+        state.redoStack.push(JSON.stringify(serializeCircuit()));
+        const prevJson = state.undoStack.pop();
+        try {
+          loadCircuitData(JSON.parse(prevJson), { resetTicks: false, save: true });
+          setStatus("Undid last change");
+        } catch (err) {
+          setStatus("Undo failed", "error");
+        }
+        updateUndoRedoButtons();
+      }
+
+      function performRedo() {
+        if (state.redoStack.length === 0) return;
+        state.undoStack.push(JSON.stringify(serializeCircuit()));
+        const nextJson = state.redoStack.pop();
+        try {
+          loadCircuitData(JSON.parse(nextJson), { resetTicks: false, save: true });
+          setStatus("Redid change");
+        } catch (err) {
+          setStatus("Redo failed", "error");
+        }
+        updateUndoRedoButtons();
+      }
+
+      btnUndo.addEventListener("click", performUndo);
+      btnRedo.addEventListener("click", performRedo);
+
+      // Export JSON
+      btnExport.addEventListener("click", () => {
+        try {
+          const jsonStr = JSON.stringify(serializeCircuit(), null, 2);
+          const blob = new Blob([jsonStr], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "gatecraft-circuit.json";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          setStatus("Exported gatecraft-circuit.json", "ok");
+        } catch (err) {
+          setStatus("Failed to export JSON", "error");
+        }
+      });
+
+      // Import JSON
+      btnImport.addEventListener("click", () => {
+        fileImportInput.value = "";
+        fileImportInput.click();
+      });
+
+      fileImportInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            pushUndoSnapshot();
+            loadCircuitData(parsed, { resetTicks: true, save: true });
+            setStatus(`Imported ${file.name}`, "ok");
+          } catch (err) {
+            setStatus("Invalid JSON file", "error");
+          }
+        };
+        reader.onerror = () => setStatus("Could not read file", "error");
+        reader.readAsText(file);
+      });
+
+      // Clear board
+      btnClear.addEventListener("click", () => {
+        if (state.gates.size === 0) return;
+        pushUndoSnapshot();
+        loadCircuitData({ schemaVersion: 1, gates: [], wires: [] }, { resetTicks: true, save: true });
+        setStatus("Board cleared");
+      });
+
+      // Palette items: support BOTH drag-onto-board AND click-to-place
+      document.querySelectorAll(".palette-item").forEach((btn) => {
+        let suppressClick = false;
+
+        btn.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0) return;
+          const type = btn.dataset.gateType;
+          const startX = e.clientX;
+          const startY = e.clientY;
+          let ghost = null;
+
+          const onMove = (me) => {
+            if (!ghost && Math.hypot(me.clientX - startX, me.clientY - startY) > 8) {
+              ghost = document.createElement("div");
+              ghost.className = "palette-drag-ghost";
+              ghost.textContent = GATE_SPECS[type]?.defaultLabel || type;
+              document.body.appendChild(ghost);
+              suppressClick = true;
+            }
+            if (ghost) {
+              ghost.style.left = `${me.clientX}px`;
+              ghost.style.top = `${me.clientY}px`;
+            }
+          };
+
+          const onUp = (ue) => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            if (!ghost) return;
+            ghost.remove();
+
+            const vpRect = boardViewport.getBoundingClientRect();
+            const overBoard =
+              ue.clientX >= vpRect.left &&
+              ue.clientX <= vpRect.right &&
+              ue.clientY >= vpRect.top &&
+              ue.clientY <= vpRect.bottom;
+            if (overBoard) {
+              const stageRect = boardStage.getBoundingClientRect();
+              const dropX = ue.clientX - stageRect.left - NODE_WIDTH / 2;
+              const dropY = ue.clientY - stageRect.top - NODE_HEIGHT / 2;
+              createGate(type, dropX, dropY);
+              closeMobileSidebar();
+            }
+            window.setTimeout(() => { suppressClick = false; }, 0);
+          };
+
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+        });
+
+        btn.addEventListener("click", () => {
+          if (suppressClick) return;
+          const type = btn.dataset.gateType;
+          const pos = findNonOverlappingPosition();
+          createGate(type, pos.x, pos.y);
+          closeMobileSidebar();
+        });
+      });
+
+      // Presets
+      document.querySelectorAll(".preset-item").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.preset;
+          const preset = PRESETS[key];
+          if (!preset) return;
+          pushUndoSnapshot();
+          loadCircuitData(preset.data, { resetTicks: true, save: true });
+          setStatus(`Loaded ${preset.name} preset`, "ok");
+          closeMobileSidebar();
+        });
+      });
+
+      // Collapsible Timing Diagram
+      btnToggleTiming.addEventListener("click", () => {
+        const collapsed = timingDrawer.classList.toggle("is-collapsed");
+        btnToggleTiming.setAttribute("aria-expanded", String(!collapsed));
+        if (!collapsed) {
+          window.requestAnimationFrame(resizeTimingCanvas);
+        }
+      });
+
+      // Mobile Sidebar Drawer
+      function closeMobileSidebar() {
+        sidebar.classList.remove("is-open");
+        sidebarBackdrop.classList.remove("is-open");
+      }
+
+      mobileMenuBtn.addEventListener("click", () => {
+        sidebar.classList.toggle("is-open");
+        sidebarBackdrop.classList.toggle("is-open");
+      });
+      sidebarBackdrop.addEventListener("click", closeMobileSidebar);
+
+      // Keyboard shortcuts
+      window.addEventListener("keydown", (e) => {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+
+        if (e.key === "Escape") {
+          if (state.wiringSource) {
+            cancelWiring();
+            setStatus("Wiring cancelled");
+          }
+          return;
+        }
+
+        if ((e.key === "Delete" || e.key === "Backspace") && state.selectedGateId) {
+          e.preventDefault();
+          deleteGate(state.selectedGateId);
+          return;
+        }
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          if (e.shiftKey) {
+            performRedo();
+          } else {
+            performUndo();
+          }
+          return;
+        }
+
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+          e.preventDefault();
+          performRedo();
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        resizeTimingCanvas();
+        updateAllWireGeometries();
+      });
+
+      window.addEventListener("beforeunload", stopSimLoop);
+
+      /* =======================================================================
+         INITIALIZATION
+         ======================================================================= */
+      function init() {
+        let restored = false;
+        try {
+          const saved = window.localStorage.getItem(AUTOSAVE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && Array.isArray(parsed.gates) && parsed.gates.length > 0) {
+              loadCircuitData(parsed, { resetTicks: true, save: false });
+              setStatus("Restored auto-saved circuit");
+              restored = true;
+            }
+          }
+        } catch (err) {
+          restored = false;
+        }
+
+        if (!restored) {
+          loadCircuitData(PRESETS["sr-latch"].data, { resetTicks: true, save: true });
+          setStatus("Loaded SR-Latch preset", "ok");
+        }
+
+        resizeTimingCanvas();
+        startSimLoop();
+      }
+
+      window.addEventListener("load", init);
+    })();
+  </script>
+</body>
+</html>
